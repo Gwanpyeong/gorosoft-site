@@ -28,6 +28,21 @@ th,td{padding:11px 12px;border-bottom:1px solid var(--line)}
 td{word-break:break-all}
 td.n{font-weight:700}
 td.d,td.p{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;margin:20px 0 0;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:600 15px var(--sans);padding:10px 14px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--text);border-color:var(--accent)}
+.tabs i{font-style:normal;background:var(--accent);color:#121316;border-radius:99px;padding:1px 8px;font-size:12px;margin-left:6px}
+.iq{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:12px}
+.iq.new{border-color:var(--accent)}
+.iq-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.iq-h b{font-size:16px}
+.iq-h em{font:600 12px var(--sans);border-radius:5px;padding:3px 8px;background:#2b2e35;color:var(--muted)}
+.iq.new em{background:var(--accent);color:#121316}
+.iq-h time{margin-left:auto;color:var(--muted);font-size:13px}
+.iq-c{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;margin-top:4px}
+.iq-t{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;font-size:15px}
+.iq-b{display:flex;gap:8px}
+.iq-b .del{margin-left:auto;color:#ff8a80}
 .state{color:var(--muted);text-align:center;padding:36px 0;margin:0}
 .state.bad{color:#ffb4a8}
 @media (max-width:640px){
@@ -49,8 +64,15 @@ td.d,td.p{white-space:nowrap;font-variant-numeric:tabular-nums}
 <main class="authwrap wide"><div class="authcard">
   <p class="state" id="state" role="status" aria-live="polite">확인하고 있어요…</p>
   <div id="body" hidden>
-    <div class="ad-head"><h1>회원 관리</h1><button type="button" class="btn" id="logoutBtn">로그아웃</button></div>
-    <p class="desc">관리자 계정에만 보이는 화면입니다. 이름 입력까지 가입을 마친 회원만 표시됩니다.</p>
+    <div class="ad-head"><h1>관리자</h1><button type="button" class="btn" id="logoutBtn">로그아웃</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabM" aria-selected="true" aria-controls="panelM">회원</button><button type="button" role="tab" id="tabI" aria-selected="false" aria-controls="panelI">상담 문의<i id="iqNew" hidden></i></button></div>
+    <section id="panelI" role="tabpanel" aria-labelledby="tabI" hidden>
+      <p class="desc" style="margin-top:14px">답변이 끝난 문의는 개인정보 보호를 위해 삭제해 주세요.</p>
+      <div id="iqList"></div>
+      <p class="state" id="iqEmpty" role="status">불러오고 있어요…</p>
+    </section>
+    <section id="panelM" role="tabpanel" aria-labelledby="tabM">
+    <p class="desc" style="margin-top:14px">이름 입력까지 가입을 마친 회원만 표시됩니다.</p>
     <div class="stats">
       <div class="stat"><span>전체 회원</span><b id="sAll">0</b></div>
       <div class="stat"><span>오늘 가입</span><b id="sDay">0</b></div>
@@ -59,6 +81,7 @@ td.d,td.p{white-space:nowrap;font-variant-numeric:tabular-nums}
     <div class="tools"><input type="search" id="q" placeholder="이름, 이메일, 휴대전화로 찾기" aria-label="회원 검색" autocomplete="off"><button type="button" class="btn" id="reload">새로고침</button></div>
     <table id="tbl"><thead><tr><th scope="col">이름</th><th scope="col">이메일</th><th scope="col">휴대전화</th><th scope="col">가입일</th></tr></thead><tbody id="rows"></tbody></table>
     <p class="state" id="empty" role="status" hidden></p>
+    </section>
   </div>
 </div></main>
 <footer>상호 고로소프트 · 대표자 노승현 · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a><br>© 2026 GOROSOFT. All rights reserved.</footer>
@@ -112,6 +135,43 @@ async function load() {
   } finally { $('reload').disabled = false; }
 }
 
+/* ── 상담 문의 ── */
+let inq = [];
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function renderInq() {
+  const n = inq.filter((x) => x.status === 'new').length;
+  $('iqNew').hidden = !n; $('iqNew').textContent = n;
+  $('iqEmpty').hidden = !!inq.length; $('iqEmpty').textContent = '아직 들어온 상담 문의가 없습니다.';
+  $('iqList').replaceChildren(...inq.map((x) => {
+    const isNew = x.status === 'new', box = mk('article', 'iq' + (isNew ? ' new' : ''));
+    const h = mk('div', 'iq-h'); h.append(mk('em', '', isNew ? '새 문의' : '답변 완료'), mk('b', '', x.name + (x.company ? ' · ' + x.company : '')), mk('time', '', fmt(x.at)));
+    const c = mk('div', 'iq-c'), tel = mk('a', '', x.phone); tel.href = 'tel:' + x.phone.replace(/[^0-9]/g, ''); c.append(tel);
+    if (x.email) { const em = mk('a', '', x.email); em.href = 'mailto:' + encodeURIComponent(x.email); c.append(em); }
+    const b = mk('div', 'iq-b'), t = mk('button', 'btn' + (isNew ? ' pri' : ''), isNew ? '답변 완료로 표시' : '새 문의로 되돌리기'), d = mk('button', 'btn del', '삭제');
+    t.type = d.type = 'button';
+    t.onclick = async () => { t.disabled = true; try { const s = isNew ? 'done' : 'new'; await m.updateDoc(m.doc(db, 'inquiries', x.id), { status: s }); x.status = s; renderInq(); } catch (_) { t.textContent = '저장하지 못했어요. 다시 눌러 주세요'; t.disabled = false; } };
+    /* 실수로 지우지 않도록 두 번 눌러야 삭제됩니다 */
+    let armed = false;
+    d.onclick = async () => {
+      if (!armed) { armed = true; d.textContent = '한 번 더 누르면 삭제'; setTimeout(() => { armed = false; d.textContent = '삭제'; }, 4000); return; }
+      d.disabled = true; try { await m.deleteDoc(m.doc(db, 'inquiries', x.id)); inq = inq.filter((y) => y !== x); renderInq(); } catch (_) { d.textContent = '삭제하지 못했어요'; d.disabled = false; }
+    };
+    b.append(t, d); box.append(h, c, mk('p', 'iq-t', x.message), b); return box;
+  }));
+}
+async function loadInq() {
+  try {
+    const snap = await m.getDocsFromServer(m.collection(db, 'inquiries'));
+    const s = (v) => String(v || '');
+    inq = snap.docs.map((d) => { const v = d.data(); return { id: d.id, name: s(v.name), company: s(v.company), phone: s(v.phone), email: s(v.email), message: s(v.message), status: s(v.status), at: v.createdAt && v.createdAt.toDate ? v.createdAt.toDate() : null }; })
+      .sort((x, y) => (y.at ? y.at.getTime() : 0) - (x.at ? x.at.getTime() : 0));
+    renderInq();
+  } catch (_) { $('iqEmpty').hidden = false; $('iqEmpty').textContent = '상담 문의를 불러오지 못했습니다. 새로고침해 주세요.'; }
+}
+function tab(i) { $('panelI').hidden = !i; $('panelM').hidden = i; $('tabI').setAttribute('aria-selected', i); $('tabM').setAttribute('aria-selected', !i); }
+$('tabM').addEventListener('click', () => tab(false));
+$('tabI').addEventListener('click', () => { tab(true); loadInq(); });
+
 $('q').addEventListener('input', render);
 $('reload').addEventListener('click', load);
 $('logoutBtn').addEventListener('click', async () => { try { await a.signOut(auth); } catch (_) {} location.href = '/'; });
@@ -125,7 +185,7 @@ $('logoutBtn').addEventListener('click', async () => { try { await a.signOut(aut
   a.onAuthStateChanged(auth, (u) => {
     if (!u) { members = []; $('rows').replaceChildren(); $('body').hidden = true; location.replace('/login/'); return; }
     if (!isAdmin(u)) { location.replace('/'); return; }
-    load();
+    load(); loadInq();
   });
 })();
 </script>
