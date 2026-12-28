@@ -140,6 +140,10 @@ footer a:hover{color:var(--text)}
 .btn:disabled{opacity:.6;cursor:progress}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#121316}
 a.btn{text-decoration:none;display:inline-block}
+.adminbar{background:var(--accent);color:#121316}
+.adminbar .in{max-width:1080px;margin:0 auto;padding:9px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:600 14px/1.5 var(--sans)}
+.adminbar a{flex:none;background:#121316;color:#fff;text-decoration:none;border-radius:6px;padding:6px 12px;font-size:13px}
+.adminbar a:focus-visible{outline:2px solid #121316;outline-offset:2px}
 .btn.dng{background:#ff8a80;border-color:#ff8a80;color:#2a0a08}
 .btn.full{width:100%;padding:11px;margin-top:6px}
 .btn:focus-visible,input:focus-visible,.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -232,6 +236,7 @@ dialog::backdrop{background:rgba(5,8,16,.72)}
       <div class="user" id="userBar" hidden><span id="userEmail"></span><a class="btn" href="/mypage/" id="myBtn">마이페이지</a><button type="button" class="btn" id="logoutBtn">로그아웃</button></div>
     </div>
   </div>
+  <div class="adminbar" id="adminBar" hidden><div class="in"><span>관리자로 로그인했어요</span><a href="/admin/">회원 관리</a></div></div>
   <div class="progress" id="scrollProgress" aria-hidden="true"></div>
 </header>
 
@@ -359,6 +364,7 @@ dialog::backdrop{background:rgba(5,8,16,.72)}
 </script>
 <script type="module">
 import { firebaseConfig, SDK } from '/firebase-config.js?v=20261026b';
+import { isAdmin } from '/admin-config.js?v=20261228a';
 
 /* 예전 인증 메일의 링크(?verified=1)로 들어오면 로그인 페이지로 보냅니다 */
 if (new URLSearchParams(location.search).get('verified') === '1') location.replace('/login/?verified=1');
@@ -385,6 +391,7 @@ function renderUser(user) {
   const u = user && user.emailVerified ? user : null;
   $('authBar').hidden = !!u;
   $('userBar').hidden = !u;
+  $('adminBar').hidden = !isAdmin(u);
   $('userEmail').textContent = u ? (u.displayName || u.email || '') : '';
   $('userEmail').title = u ? (u.email || '') : '';
 }
