@@ -421,6 +421,7 @@ dialog::backdrop{background:rgba(5,8,16,.72)}
 </script>
 <script type="module">
 import { firebaseConfig, SDK } from '/firebase-config.js?v=20261026b';
+import { expireSession } from '/session.js?v=20261229a';
 import { isAdmin } from '/admin-config.js?v=20261228b';
 
 /* 예전 인증 메일의 링크(?verified=1)로 들어오면 로그인 페이지로 보냅니다 */
@@ -453,7 +454,9 @@ function renderUser(user) {
   $('userEmail').title = u ? (u.email || '') : '';
 }
 if (configured) {
-  loadFirebase().then((a) => a.onAuthStateChanged(auth, (user) => {
+  loadFirebase().then((a) => a.onAuthStateChanged(auth, async (user) => {
+    if (await expireSession(a, auth, user)) return; /* 로그아웃되면 이 함수가 다시 불려 화면이 바뀝니다 */
+    if (auth.currentUser !== user) return;
     renderUser(user);
     if (user && !user.emailVerified) a.signOut(auth).catch(() => {}); /* 인증 전 세션은 정리 */
   })).catch(() => {});

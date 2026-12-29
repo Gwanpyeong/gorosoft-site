@@ -43,6 +43,16 @@ td.d,td.p{white-space:nowrap;font-variant-numeric:tabular-nums}
 .iq-t{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;font-size:15px}
 .iq-b{display:flex;gap:8px}
 .iq-b .del{margin-left:auto;color:#ff8a80}
+.ask-del{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:min(calc(100vw - 32px),380px);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.ask-del::backdrop{background:rgba(5,8,16,.72)}
+.ask-del .in{padding:26px 24px 22px}
+.ask-del h2{font:700 20px/1.4 var(--sans);margin:0 0 10px}
+.ask-del p{margin:0;color:var(--muted);font-size:14px}
+.ask-del .who{color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.ask-del .err{color:#ffb4a8}
+.ask-del .bt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.ask-del .btn{padding:13px;font-size:15px;border-radius:10px}
+.ask-del .red{background:#ff8a80;border-color:#ff8a80;color:#2a0a08}
 .state{color:var(--muted);text-align:center;padding:36px 0;margin:0}
 .state.bad{color:#ffb4a8}
 @media (max-width:640px){
@@ -84,9 +94,17 @@ td.d,td.p{white-space:nowrap;font-variant-numeric:tabular-nums}
     </section>
   </div>
 </div></main>
+<dialog class="ask-del" id="delDlg" aria-labelledby="delTitle"><div class="in">
+  <h2 id="delTitle">이 문의를 삭제할까요?</h2>
+  <p class="who" id="delWho"></p>
+  <p>삭제하면 되돌릴 수 없습니다.</p>
+  <p class="err" id="delMsg" role="alert"></p>
+  <div class="bt"><button type="button" class="btn" id="delNo" autofocus>취소</button><button type="button" class="btn red" id="delYes">삭제</button></div>
+</div></dialog>
 <footer>상호 고로소프트 · 대표자 노승현 · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a><br>© 2026 GOROSOFT. All rights reserved.</footer>
 <script type="module">
 import { firebaseConfig, SDK } from '/firebase-config.js?v=20261026b';
+import { expireSession } from '/session.js?v=20261229a';
 import { isAdmin } from '/admin-config.js?v=20261228b';
 
 const $ = (id) => document.getElementById(id);
@@ -138,6 +156,22 @@ async function load() {
 /* ── 상담 문의 ── */
 let inq = [];
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+/* 삭제 확인 창 */
+let target = null;
+function askDelete(x) {
+  target = x;
+  $('delWho').textContent = x.name + (x.company ? ' · ' + x.company : '') + ' (' + fmt(x.at) + ')';
+  $('delMsg').textContent = ''; $('delYes').disabled = false; $('delYes').textContent = '삭제';
+  $('delDlg').showModal();
+}
+$('delNo').addEventListener('click', () => $('delDlg').close());
+$('delDlg').addEventListener('click', (e) => { if (e.target === $('delDlg')) $('delDlg').close(); });
+$('delYes').addEventListener('click', async () => {
+  const x = target; if (!x) return;
+  $('delYes').disabled = true; $('delYes').textContent = '삭제 중…';
+  try { await m.deleteDoc(m.doc(db, 'inquiries', x.id)); inq = inq.filter((y) => y.id !== x.id); renderInq(); if (target === x) $('delDlg').close(); }
+  catch (_) { $('delMsg').textContent = '삭제하지 못했습니다. 잠시 후 다시 눌러 주세요.'; $('delYes').disabled = false; $('delYes').textContent = '삭제'; }
+});
 function renderInq() {
   const n = inq.filter((x) => x.status === 'new').length;
   $('iqNew').hidden = !n; $('iqNew').textContent = n;
@@ -150,12 +184,7 @@ function renderInq() {
     const b = mk('div', 'iq-b'), t = mk('button', 'btn' + (isNew ? ' pri' : ''), isNew ? '답변 완료로 표시' : '새 문의로 되돌리기'), d = mk('button', 'btn del', '삭제');
     t.type = d.type = 'button';
     t.onclick = async () => { t.disabled = true; try { const s = isNew ? 'done' : 'new'; await m.updateDoc(m.doc(db, 'inquiries', x.id), { status: s }); x.status = s; renderInq(); } catch (_) { t.textContent = '저장하지 못했어요. 다시 눌러 주세요'; t.disabled = false; } };
-    /* 실수로 지우지 않도록 두 번 눌러야 삭제됩니다 */
-    let armed = false;
-    d.onclick = async () => {
-      if (!armed) { armed = true; d.textContent = '한 번 더 누르면 삭제'; setTimeout(() => { armed = false; d.textContent = '삭제'; }, 4000); return; }
-      d.disabled = true; try { await m.deleteDoc(m.doc(db, 'inquiries', x.id)); inq = inq.filter((y) => y !== x); renderInq(); } catch (_) { d.textContent = '삭제하지 못했어요'; d.disabled = false; }
-    };
+    d.onclick = () => askDelete(x);
     b.append(t, d); box.append(h, c, mk('p', 'iq-t', x.message), b); return box;
   }));
 }
@@ -182,9 +211,12 @@ $('logoutBtn').addEventListener('click', async () => { try { await a.signOut(aut
     const app = appMod.initializeApp(firebaseConfig);
     a = authMod; auth = authMod.getAuth(app); m = fsMod; db = fsMod.getFirestore(app);
   } catch (_) { fail('네트워크 연결을 확인한 뒤 새로고침해 주세요.'); return; }
-  a.onAuthStateChanged(auth, (u) => {
+  let expired = false;
+  a.onAuthStateChanged(auth, async (u) => {
+    if (expired) return;
     if (!u) { members = []; $('rows').replaceChildren(); $('body').hidden = true; location.replace('/login/'); return; }
     if (!isAdmin(u)) { location.replace('/'); return; }
+    if (await expireSession({ signOut: (x) => { expired = true; return a.signOut(x); } }, auth, u, () => { $('rows').replaceChildren(); $('iqList').replaceChildren(); location.replace('/login/?expired=1'); })) return;
     load(); loadInq();
   });
 })();

@@ -1,4 +1,5 @@
 import { firebaseConfig, SDK, VERIFY_URL, SIGNUP_URL } from '/firebase-config.js?v=20261026b';
+import { expireSession } from '/session.js?v=20261229a';
 
 const configured = !!(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -101,6 +102,7 @@ async function isRegistered(user) {
 /* 이미 로그인(인증 완료)한 상태로 들어오면 홈으로 보냅니다 */
 if (configured) {
   loadFirebase().then((a) => a.onAuthStateChanged(auth, async (u) => {
+    if (u && !submitting && await expireSession(a, auth, u)) return;
     if (mode !== 'signup' && u && u.emailVerified && !submitting) location.replace((await isRegistered(u)) ? '/' : '/signup/');
   })).catch(() => {});
 }
@@ -220,7 +222,8 @@ const q = new URLSearchParams(location.search);
 if (q.get('verified') === '1') setMsg('이메일 인증이 완료되었습니다. 로그인해 주세요.', true);
 if (q.get('deleted') === '1') setMsg('회원 탈퇴가 완료되었습니다. 이용해 주셔서 감사합니다.', true);
 if (q.get('changed') === '1') setMsg('비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.', true);
-if (q.has('verified') || q.has('deleted') || q.has('changed')) history.replaceState(null, '', location.pathname);
+if (q.get('expired') === '1') setMsg('로그인한 지 오래되어 자동으로 로그아웃되었습니다. 다시 로그인해 주세요.');
+if (q.has('expired') || q.has('verified') || q.has('deleted') || q.has('changed')) history.replaceState(null, '', location.pathname);
 
 /* 로그인: [이메일 저장]을 켜 두면 다음에 이메일이 미리 채워집니다 (이 브라우저에만 저장, 비밀번호는 저장 안 함) */
 const REMEMBER_KEY = 'gs_login_email', remember = $('aRemember');
