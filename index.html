@@ -262,6 +262,7 @@ dialog::backdrop{background:rgba(5,8,16,.72)}
     <nav class="main" aria-label="주 메뉴"><a href="#about">소개</a><a href="#services">서비스</a><a href="#apps">앱</a><a href="#news">소식</a><a href="#contact">문의</a></nav>
     <div class="right">
       <div class="auth" id="authBar"><a class="btn" href="/login/">로그인</a><a class="btn pri" href="/signup/">회원가입</a></div>
+      <div data-session hidden></div>
       <div class="user" id="userBar" hidden><span id="userEmail"></span><a class="btn" href="/mypage/" id="myBtn">마이페이지</a><a class="btn pri" href="/admin/" id="adminBtn" hidden>관리자</a><button type="button" class="btn" id="logoutBtn">로그아웃</button></div>
     </div>
   </div>
@@ -421,7 +422,7 @@ dialog::backdrop{background:rgba(5,8,16,.72)}
 </script>
 <script type="module">
 import { firebaseConfig, SDK } from '/firebase-config.js?v=20261026b';
-import { expireSession } from '/session.js?v=20261229a';
+import { expireSession } from '/session.js?v=20261229b';
 import { isAdmin } from '/admin-config.js?v=20261228b';
 
 /* 예전 인증 메일의 링크(?verified=1)로 들어오면 로그인 페이지로 보냅니다 */

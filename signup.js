@@ -2,6 +2,7 @@
    - 인증은 Firebase "이메일 주소 인증 메일"을 사용합니다 (무료 요금제 하루 1,000통).
    - 가입 완료 여부는 Firestore members 문서로 판단합니다. (3단계까지 마쳐야 문서가 생김) */
 import { firebaseConfig, SDK, SIGNUP_URL } from '/firebase-config.js?v=20261026b';
+import { restartSession } from '/session.js?v=20261229b';
 
 const $ = (id) => document.getElementById(id);
 const configured = !!(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
@@ -149,6 +150,7 @@ $('step3').addEventListener('submit', async (e) => {
     if (!u.displayName) await a.updateProfile(u, { displayName: name });
     if (!fs) throw new Error('no-firestore');
     await fs.m.setDoc(fs.m.doc(fs.db, 'members', u.uid), { name: u.displayName || name, phone, email: u.email, createdAt: fs.m.serverTimestamp() });
+    await restartSession(u); /* 인증 메일을 늦게 확인했어도 가입 직후 로그아웃되지 않게 */
     $('doneName').textContent = u.displayName || name;
     notice('');
     show('stepDone');
